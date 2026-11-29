@@ -13,7 +13,6 @@ function ReturnsQueueManager({ currentUser }) {
     const [showAnotherBookForm, setShowAnotherBookForm] = useState(false);
     const [showOtherForm, setShowOtherForm] = useState(false);
     const [foundBookId, setFoundBookId] = useState("");
-    const [foundBookTitle, setFoundBookTitle] = useState("");
     const [foundBookShelfLocation, setFoundBookShelfLocation] = useState("");
     const [ticketDescription, setTicketDescription] = useState("");
 
@@ -105,7 +104,6 @@ function ReturnsQueueManager({ currentUser }) {
             setShowAnotherBookForm(false);
             setShowOtherForm(false);
             setFoundBookId("");
-            setFoundBookTitle("");
             setFoundBookShelfLocation("");
             setTicketDescription("");
             await loadPendingTasks();
@@ -160,9 +158,9 @@ function ReturnsQueueManager({ currentUser }) {
                             </fieldset>
 
                             {showAnotherBookForm && (
-                                <form className="form-container" onSubmit={(event) => { event.preventDefault(); processAction("another-book", { foundBookId: Number(foundBookId), foundBookTitle, foundBookShelfLocation }, "New return task created."); }}>
+                                <form className="form-container" onSubmit={(event) => { event.preventDefault(); processAction("another-book", { foundBookId: Number(foundBookId), foundBookShelfLocation }, "New return task created."); }}>
                                     <div className="form-group"><label htmlFor="found-book-id">Found book ID</label><input id="found-book-id" type="number" min="1" required value={foundBookId} onChange={(event) => setFoundBookId(event.target.value)} disabled={busy} /></div>
-                                    <div className="form-group"><label htmlFor="found-book-title">Found book title</label><input id="found-book-title" type="text" required value={foundBookTitle} onChange={(event) => setFoundBookTitle(event.target.value)} disabled={busy} /></div>
+                                    <p className="form-hint">The book title will be loaded from the catalogue.</p>
                                     <div className="form-group"><label htmlFor="found-book-location">Found book shelf location</label><input id="found-book-location" type="text" required value={foundBookShelfLocation} onChange={(event) => setFoundBookShelfLocation(event.target.value)} disabled={busy} /></div>
                                     <div className="form-actions"><button className="btn-primary" type="submit" disabled={busy}>Create task</button><button className="btn-secondary" type="button" onClick={() => setShowAnotherBookForm(false)} disabled={busy}>Cancel</button></div>
                                 </form>

@@ -51,7 +51,6 @@ public class ReturnsQueueController : ControllerBase
                 returnTaskId = await _service.CreateReturnTaskAsync(
                     request.ReservationId,
                     request.BookId,
-                    request.BookTitle,
                     request.ShelfLocation)
             },
             result => Created("api/returnsqueue/task/" + result.returnTaskId, result));
@@ -92,7 +91,6 @@ public class ReturnsQueueController : ControllerBase
                 request.ReturnTaskId,
                 GetCurrentStaffId(),
                 request.FoundBookId,
-                request.FoundBookTitle,
                 request.FoundBookShelfLocation),
             response => response.Success ? Ok(response) : Conflict(response));
     }
@@ -194,7 +192,6 @@ public sealed class CreateReturnTaskRequest
 {
     public int? ReservationId { get; set; }
     public int BookId { get; set; }
-    public string BookTitle { get; set; } = string.Empty;
     public string ShelfLocation { get; set; } = "Unassigned";
 }
 
@@ -206,7 +203,6 @@ public class TaskActionRequest
 public sealed class AnotherBookActionRequest : TaskActionRequest
 {
     public int FoundBookId { get; set; }
-    public string FoundBookTitle { get; set; } = string.Empty;
     public string FoundBookShelfLocation { get; set; } = string.Empty;
 }
 

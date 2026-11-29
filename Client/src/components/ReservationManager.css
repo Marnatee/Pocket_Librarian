@@ -133,10 +133,49 @@
     justify-content: flex-start;
 }
 
+.selected-reservation-book {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.25rem;
+    border: 1px solid #b7cbd8;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.selected-reservation-book h3 {
+    margin: 0 0 0.45rem;
+    color: #17384d;
+}
+
+.selected-reservation-book p {
+    margin: 0.35rem 0;
+    color: #5c6d77;
+}
+
+.selected-reservation-label {
+    color: #2563eb !important;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.selected-reservation-book .form-actions {
+    flex-shrink: 0;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
 /* Reservations Sections */
 .reservations-section,
 .past-reservations-section {
     margin-bottom: 2rem;
+}
+
+.past-reservations-section {
+    margin-top: 2rem;
 }
 
 .reservations-section h3,
@@ -269,6 +308,14 @@
     }
 
     .reservation-history-heading .btn {
+        width: 100%;
+    }
+
+    .selected-reservation-book {
+        flex-direction: column;
+    }
+
+    .selected-reservation-book .form-actions {
         width: 100%;
     }
 }

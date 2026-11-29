@@ -29,37 +29,35 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     private string GetActiveConnectionString() => DatabaseConnectionState.GetActiveConnectionString(
         _manualConnectionString ?? _configuredConnectionString);
 
+    private const string ReturnTaskSelectSql = @"
+        SELECT task.ReturnTaskID, task.ReservationID, task.BookID, task.AssignedStaffID,
+               task.ShelfLocation, book.Title, task.Status, task.DateCreated,
+               task.DateClaimed, task.DateCompleted
+        FROM dbo.ReturnTasks AS task
+        INNER JOIN dbo.Books AS book ON book.BookID = task.BookID";
+
     public Task<List<ReturnTask>> GetPendingTasksForStaffAsync(int staffId)
     {
-        const string query = @"
-            SELECT ReturnTaskID, ReservationID, BookID, AssignedStaffID,
-                   ShelfLocation, BookTitle, Status, DateCreated, DateClaimed, DateCompleted
-            FROM dbo.ReturnTasks
-            WHERE Status IN ('Pending', 'InProgress')
-              AND AssignedStaffID = @StaffId
-            ORDER BY DateCreated ASC";
+        string query = ReturnTaskSelectSql + @"
+            WHERE task.Status IN ('Pending', 'InProgress')
+              AND task.AssignedStaffID = @StaffId
+            ORDER BY task.DateCreated ASC";
 
         return QueryReturnTasksAsync(query, command => command.Parameters.AddWithValue("@StaffId", staffId));
     }
 
     public Task<List<ReturnTask>> GetAllPendingTasksAsync()
     {
-        const string query = @"
-            SELECT ReturnTaskID, ReservationID, BookID, AssignedStaffID,
-                   ShelfLocation, BookTitle, Status, DateCreated, DateClaimed, DateCompleted
-            FROM dbo.ReturnTasks
-            WHERE Status IN ('Pending', 'InProgress')
-            ORDER BY DateCreated ASC";
+        string query = ReturnTaskSelectSql + @"
+            WHERE task.Status IN ('Pending', 'InProgress')
+            ORDER BY task.DateCreated ASC";
 
         return QueryReturnTasksAsync(query, null);
     }
 
     public async Task<ReturnTask?> GetReturnTaskByIdAsync(int returnTaskId)
     {
-        const string query = @"
-            SELECT ReturnTaskID, ReservationID, BookID, AssignedStaffID,
-                   ShelfLocation, BookTitle, Status, DateCreated, DateClaimed, DateCompleted
-            FROM dbo.ReturnTasks
+        string query = ReturnTaskSelectSql + @"
             WHERE ReturnTaskID = @ReturnTaskId";
 
         await using SqlConnection connection = new(GetActiveConnectionString());
@@ -75,10 +73,10 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     {
         const string query = @"
             INSERT INTO dbo.ReturnTasks
-                (ReservationID, BookID, AssignedStaffID, ShelfLocation, BookTitle,
+                (ReservationID, BookID, AssignedStaffID, ShelfLocation,
                  Status, DateCreated, DateClaimed, DateCompleted)
             VALUES
-                (@ReservationId, @BookId, @AssignedStaffId, @ShelfLocation, @BookTitle,
+                (@ReservationId, @BookId, @AssignedStaffId, @ShelfLocation,
                  @Status, @DateCreated, @DateClaimed, @DateCompleted);
             SELECT CAST(SCOPE_IDENTITY() AS int);";
 
@@ -92,6 +90,7 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     public Task<ReturnTask?> ClaimNextTaskAsync(int staffId)
     {
         const string query = @"
+            DECLARE @ClaimedTask TABLE (ReturnTaskID INT NOT NULL);
             ;WITH next_task AS
             (
                 SELECT TOP (1) *
@@ -103,10 +102,15 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
             SET AssignedStaffID = @StaffId,
                 Status = 'InProgress',
                 DateClaimed = GETUTCDATE()
-            OUTPUT INSERTED.ReturnTaskID, INSERTED.ReservationID, INSERTED.BookID,
-                   INSERTED.AssignedStaffID, INSERTED.ShelfLocation, INSERTED.BookTitle,
-                   INSERTED.Status, INSERTED.DateCreated, INSERTED.DateClaimed, INSERTED.DateCompleted
-            ;";
+            OUTPUT INSERTED.ReturnTaskID INTO @ClaimedTask;
+
+            SELECT task.ReturnTaskID, task.ReservationID, task.BookID, task.AssignedStaffID,
+                   task.ShelfLocation, book.Title, task.Status, task.DateCreated,
+                   task.DateClaimed, task.DateCompleted
+            FROM dbo.ReturnTasks AS task
+            INNER JOIN @ClaimedTask AS claimed
+                ON claimed.ReturnTaskID = task.ReturnTaskID
+            INNER JOIN dbo.Books AS book ON book.BookID = task.BookID;";
 
         return ExecuteClaimAsync(query, command => command.Parameters.AddWithValue("@StaffId", staffId));
     }
@@ -114,17 +118,24 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     public Task<ReturnTask?> ClaimTaskAsync(int returnTaskId, int staffId)
     {
         const string query = @"
+            DECLARE @ClaimedTask TABLE (ReturnTaskID INT NOT NULL);
             UPDATE task
             SET AssignedStaffID = @StaffId,
                 Status = 'InProgress',
                 DateClaimed = GETUTCDATE()
-            OUTPUT INSERTED.ReturnTaskID, INSERTED.ReservationID, INSERTED.BookID,
-                   INSERTED.AssignedStaffID, INSERTED.ShelfLocation, INSERTED.BookTitle,
-                   INSERTED.Status, INSERTED.DateCreated, INSERTED.DateClaimed, INSERTED.DateCompleted
+            OUTPUT INSERTED.ReturnTaskID INTO @ClaimedTask
             FROM dbo.ReturnTasks AS task WITH (UPDLOCK, ROWLOCK)
             WHERE task.ReturnTaskID = @ReturnTaskId
               AND task.Status = 'Pending'
-              AND task.AssignedStaffID IS NULL";
+              AND task.AssignedStaffID IS NULL;
+
+            SELECT task.ReturnTaskID, task.ReservationID, task.BookID, task.AssignedStaffID,
+                   task.ShelfLocation, book.Title, task.Status, task.DateCreated,
+                   task.DateClaimed, task.DateCompleted
+            FROM dbo.ReturnTasks AS task
+            INNER JOIN @ClaimedTask AS claimed
+                ON claimed.ReturnTaskID = task.ReturnTaskID
+            INNER JOIN dbo.Books AS book ON book.BookID = task.BookID;";
 
         return ExecuteClaimAsync(query, command =>
         {
@@ -177,17 +188,16 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
                     break;
 
                 case "AnotherBook":
-                    if (action.FoundBookId is null || string.IsNullOrWhiteSpace(action.FoundBookTitle)
+                    if (action.FoundBookId is null
                         || string.IsNullOrWhiteSpace(action.FoundBookShelfLocation))
                     {
-                        return Failure("A valid found-book ID, title, and shelf location are required.");
+                        return Failure("A valid found-book ID and shelf location are required.");
                     }
 
                     newTaskId = await InsertFoundBookTaskAsync(
                         connection,
                         transaction,
                         action.FoundBookId.Value,
-                        action.FoundBookTitle,
                         action.FoundBookShelfLocation,
                         staffId);
                     break;
@@ -203,7 +213,6 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
                     }
 
                     supportTicket.ReturnTaskId = returnTaskId;
-                    supportTicket.BookId = task.BookId;
                     supportTicketId = await InsertSupportTicketAsync(connection, transaction, supportTicket);
                     break;
 
@@ -252,10 +261,13 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     public async Task<SupportTicket?> GetSupportTicketByIdAsync(int ticketId)
     {
         const string query = @"
-            SELECT SupportTicketID, ReturnTaskID, BookID, CreatedByStaffID, AssignedStaffID,
-                   Description, Status, DateCreated, DateResolved, ResolutionNotes
-            FROM dbo.SupportTickets
-            WHERE SupportTicketID = @TicketId";
+            SELECT ticket.SupportTicketID, ticket.ReturnTaskID, returnTask.BookID,
+                   ticket.CreatedByStaffID, ticket.AssignedStaffID, ticket.Description,
+                   ticket.Status, ticket.DateCreated, ticket.DateResolved, ticket.ResolutionNotes
+            FROM dbo.SupportTickets AS ticket
+            INNER JOIN dbo.ReturnTasks AS returnTask
+                ON returnTask.ReturnTaskID = ticket.ReturnTaskID
+            WHERE ticket.SupportTicketID = @TicketId";
 
         await using SqlConnection connection = new(GetActiveConnectionString());
         await connection.OpenAsync();
@@ -268,11 +280,14 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     public async Task<List<SupportTicket>> GetSupportTicketsAsync(string? status = null)
     {
         const string query = @"
-            SELECT SupportTicketID, ReturnTaskID, BookID, CreatedByStaffID, AssignedStaffID,
-                   Description, Status, DateCreated, DateResolved, ResolutionNotes
-            FROM dbo.SupportTickets
-            WHERE (@Status IS NULL OR Status = @Status)
-            ORDER BY DateCreated DESC";
+            SELECT ticket.SupportTicketID, ticket.ReturnTaskID, returnTask.BookID,
+                   ticket.CreatedByStaffID, ticket.AssignedStaffID, ticket.Description,
+                   ticket.Status, ticket.DateCreated, ticket.DateResolved, ticket.ResolutionNotes
+            FROM dbo.SupportTickets AS ticket
+            INNER JOIN dbo.ReturnTasks AS returnTask
+                ON returnTask.ReturnTaskID = ticket.ReturnTaskID
+            WHERE (@Status IS NULL OR ticket.Status = @Status)
+            ORDER BY ticket.DateCreated DESC";
 
         await using SqlConnection connection = new(GetActiveConnectionString());
         await connection.OpenAsync();
@@ -344,10 +359,12 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
         int returnTaskId)
     {
         const string query = @"
-            SELECT ReturnTaskID, ReservationID, BookID, AssignedStaffID,
-                   ShelfLocation, BookTitle, Status, DateCreated, DateClaimed, DateCompleted
-            FROM dbo.ReturnTasks WITH (UPDLOCK, ROWLOCK)
-            WHERE ReturnTaskID = @ReturnTaskId";
+            SELECT task.ReturnTaskID, task.ReservationID, task.BookID, task.AssignedStaffID,
+                   task.ShelfLocation, book.Title, task.Status, task.DateCreated,
+                   task.DateClaimed, task.DateCompleted
+            FROM dbo.ReturnTasks AS task WITH (UPDLOCK, ROWLOCK)
+            INNER JOIN dbo.Books AS book ON book.BookID = task.BookID
+            WHERE task.ReturnTaskID = @ReturnTaskId";
 
         await using SqlCommand command = new(query, connection, transaction);
         command.Parameters.AddWithValue("@ReturnTaskId", returnTaskId);
@@ -466,16 +483,15 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
         SqlConnection connection,
         SqlTransaction transaction,
         int bookId,
-        string title,
         string shelfLocation,
         int staffId)
     {
         const string query = @"
             INSERT INTO dbo.ReturnTasks
-                (ReservationID, BookID, AssignedStaffID, ShelfLocation, BookTitle,
+                (ReservationID, BookID, AssignedStaffID, ShelfLocation,
                  Status, DateCreated, DateClaimed, DateCompleted)
             VALUES
-                (NULL, @BookId, @StaffId, @ShelfLocation, @BookTitle,
+                (NULL, @BookId, @StaffId, @ShelfLocation,
                  'InProgress', GETUTCDATE(), GETUTCDATE(), NULL);
             SELECT CAST(SCOPE_IDENTITY() AS int);";
 
@@ -483,7 +499,6 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
         command.Parameters.AddWithValue("@BookId", bookId);
         command.Parameters.AddWithValue("@StaffId", staffId);
         command.Parameters.AddWithValue("@ShelfLocation", shelfLocation);
-        command.Parameters.AddWithValue("@BookTitle", title);
         return Convert.ToInt32(await command.ExecuteScalarAsync());
     }
 
@@ -495,20 +510,18 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     {
         const string query = @"
             INSERT INTO dbo.ReturnActions
-                (ReturnTaskID, ActionType, FoundBookID, FoundBookTitle,
-                 FoundBookShelfLocation, SupportTicketDescription, DateActioned, StaffID)
+                (ReturnTaskID, ActionType, FoundBookID, FoundBookShelfLocation,
+                 DateActioned, StaffID)
             VALUES
-                (@ReturnTaskId, @ActionType, @FoundBookId, @FoundBookTitle,
-                 @FoundBookShelfLocation, @SupportTicketDescription, @DateActioned, @StaffId);
+                (@ReturnTaskId, @ActionType, @FoundBookId, @FoundBookShelfLocation,
+                 @DateActioned, @StaffId);
             SELECT CAST(SCOPE_IDENTITY() AS int);";
 
         await using SqlCommand command = new(query, connection, transaction);
         command.Parameters.AddWithValue("@ReturnTaskId", returnTaskId);
         command.Parameters.AddWithValue("@ActionType", action.ActionType);
         command.Parameters.AddWithValue("@FoundBookId", action.FoundBookId ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@FoundBookTitle", action.FoundBookTitle ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("@FoundBookShelfLocation", action.FoundBookShelfLocation ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@SupportTicketDescription", action.SupportTicketDescription ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("@DateActioned", action.DateActioned);
         command.Parameters.AddWithValue("@StaffId", action.StaffId);
         return Convert.ToInt32(await command.ExecuteScalarAsync());
@@ -521,16 +534,15 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
     {
         const string query = @"
             INSERT INTO dbo.SupportTickets
-                (ReturnTaskID, BookID, CreatedByStaffID, AssignedStaffID, Description,
+                (ReturnTaskID, CreatedByStaffID, AssignedStaffID, Description,
                  Status, DateCreated, DateResolved, ResolutionNotes)
             VALUES
-                (@ReturnTaskId, @BookId, @CreatedByStaffId, @AssignedStaffId, @Description,
+                (@ReturnTaskId, @CreatedByStaffId, @AssignedStaffId, @Description,
                  @Status, @DateCreated, @DateResolved, @ResolutionNotes);
             SELECT CAST(SCOPE_IDENTITY() AS int);";
 
         await using SqlCommand command = new(query, connection, transaction);
         command.Parameters.AddWithValue("@ReturnTaskId", ticket.ReturnTaskId);
-        command.Parameters.AddWithValue("@BookId", ticket.BookId);
         command.Parameters.AddWithValue("@CreatedByStaffId", ticket.CreatedByStaffId);
         command.Parameters.AddWithValue("@AssignedStaffId", ticket.AssignedStaffId ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("@Description", ticket.Description);
@@ -547,7 +559,6 @@ public class ReturnsQueueRepository : IReturnsQueueRepository
         command.Parameters.AddWithValue("@BookId", task.BookId);
         command.Parameters.AddWithValue("@AssignedStaffId", task.AssignedStaffId ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("@ShelfLocation", task.ShelfLocation);
-        command.Parameters.AddWithValue("@BookTitle", task.BookTitle);
         command.Parameters.AddWithValue("@Status", task.Status);
         command.Parameters.AddWithValue("@DateCreated", task.DateCreated);
         command.Parameters.AddWithValue("@DateClaimed", task.DateClaimed ?? (object)DBNull.Value);

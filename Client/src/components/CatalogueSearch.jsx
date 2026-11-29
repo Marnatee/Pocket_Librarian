@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import "./CatalogueSearch.css";
 import { getBookCoverPath } from "../utils/bookCoverPath";
 
-function CatalogueSearch() {
+function CatalogueSearch({ onBookSelected, reservationMode = false }) {
     // Stores the current catalogue search criteria entered by the user.
     const [title, setTitle] = useState("");
     const [isbn, setIsbn] = useState("");
     const [author, setAuthor] = useState("");
     const [genre, setGenre] = useState("");
-    const [availableOnly, setAvailableOnly] = useState(false);
+    const [availableOnly, setAvailableOnly] = useState(reservationMode);
 
     // Stores the genres retrieved from the backend for the filter dropdown.
     const [genres, setGenres] = useState([]);
@@ -131,7 +131,7 @@ function CatalogueSearch() {
     }
 
     return (
-        <section className="feature-placeholder catalogue-search">
+        <section className={`feature-placeholder catalogue-search${reservationMode ? " reservation-catalogue-search" : ""}`}>
             <h2>Search Catalogue</h2>
 
             <form onSubmit={handleSearch}>
@@ -261,6 +261,17 @@ function CatalogueSearch() {
                                         <strong>Availability:</strong>{" "}
                                         {book.copiesAvailable} of {book.totalCopies} copies are available.
                                     </p>
+
+                                    {reservationMode && (
+                                        <button
+                                            type="button"
+                                            className="catalogue-reserve-button"
+                                            disabled={book.copiesAvailable <= 0}
+                                            onClick={() => onBookSelected(book)}
+                                        >
+                                            {book.copiesAvailable > 0 ? "Select this book" : "Unavailable"}
+                                        </button>
+                                    )}
                                 </div>
                             </article>
                         ))

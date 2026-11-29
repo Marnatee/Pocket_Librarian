@@ -32,6 +32,42 @@ function AppBanner({
             <div className="app-banner-brand">
                 <p className="brand-kicker">Pocket Librarian</p>
                 <p className="brand-subtitle">A calmer way to manage your library</p>
+                <svg
+                    className="brand-book-mark"
+                    viewBox="0 0 140 96"
+                    role="img"
+                    aria-label="Open book"
+                >
+                    <path
+                        d="M10 14c22-8 42-6 60 7v58c-18-13-38-15-60-7V14Z"
+                        fill="#f6d48d"
+                    />
+                    <path
+                        d="M130 14c-22-8-42-6-60 7v58c18-13 38-15 60-7V14Z"
+                        fill="#f6d48d"
+                    />
+                    <path
+                        d="M70 21v58"
+                        fill="none"
+                        stroke="#17384d"
+                        strokeLinecap="round"
+                        strokeWidth="4"
+                    />
+                    <path
+                        d="M18 23v40c17-4 33-3 46 5M122 23v40c-17-4-33-3-46 5"
+                        fill="none"
+                        stroke="#8b5e34"
+                        strokeLinecap="round"
+                        strokeWidth="3"
+                    />
+                    <path
+                        d="M10 14c22-8 42-6 60 7M130 14c-22-8-42-6-60 7"
+                        fill="none"
+                        stroke="#b7d9e8"
+                        strokeLinecap="round"
+                        strokeWidth="4"
+                    />
+                </svg>
             </div>
 
             <nav className="page-navigation" aria-label="Main navigation">
@@ -40,7 +76,7 @@ function AppBanner({
                     type="button"
                     onClick={() => onPageChange("home")}
                 >
-                    Home
+                    Home page
                 </button>
                 {currentUser && (
                     <button
@@ -86,7 +122,7 @@ function AppBanner({
                         />
                     </label>
                 </div>}
-                <div className="login-actions">
+                <div className={`login-actions${currentUser ? " signed-in-actions" : ""}`}>
                     {currentUser ? (
                         <button className="login-button" type="button" onClick={onSignOut}>
                             Sign out

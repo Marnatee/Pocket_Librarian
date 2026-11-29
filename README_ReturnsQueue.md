@@ -9,7 +9,9 @@ handed back to the library.
 2. A staff member claims the next available task through
    `POST /api/returnsqueue/claim-next`.
 3. Staff completes the task, records that the book was damaged, creates a new
-   found-book task, or opens a support ticket.
+   found-book task, or opens a support ticket. For a found-book task, staff
+   provides the catalogue Book ID and shelf location; the title is read from
+   `Books`.
 4. Each action, its inventory effect, and the final `Returned` reservation
    timestamp are committed together.
 

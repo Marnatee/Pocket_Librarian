@@ -28,27 +28,34 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
     private string GetActiveConnectionString() => DatabaseConnectionState.GetActiveConnectionString(
         _manualConnectionString ?? _configuredConnectionString);
 
+    private const string FulfillmentTaskSelectSql = @"
+        SELECT task.FulfillmentTaskID, task.ReservationID, reservation.UserID,
+               reservation.BookID, task.AssignedStaffID, book.Title,
+               CONCAT(member.FirstName, ' ', member.LastName) AS MemberName,
+               task.Status, task.DateCreated, task.DateAssigned, task.DateFulfilled
+        FROM dbo.FulfillmentTasks AS task
+        INNER JOIN dbo.Reservations AS reservation
+            ON reservation.ReservationID = task.ReservationID
+        INNER JOIN dbo.Books AS book
+            ON book.BookID = reservation.BookID
+        INNER JOIN dbo.Users AS member
+            ON member.UserID = reservation.UserID";
+
     public Task<List<FulfillmentTask>> GetAllPendingTasksAsync()
     {
-        const string query = @"
-            SELECT FulfillmentTaskID, ReservationID, UserID, BookID, AssignedStaffID,
-                   BookTitle, MemberName, Status, DateCreated, DateAssigned, DateFulfilled
-            FROM dbo.FulfillmentTasks
-            WHERE Status IN ('Pending', 'InProgress')
-            ORDER BY DateCreated ASC";
+        string query = FulfillmentTaskSelectSql + @"
+            WHERE task.Status IN ('Pending', 'InProgress')
+            ORDER BY task.DateCreated ASC";
 
         return QueryFulfillmentTasksAsync(query, null);
     }
 
     public Task<List<FulfillmentTask>> GetPendingTasksForStaffAsync(int staffId)
     {
-        const string query = @"
-            SELECT FulfillmentTaskID, ReservationID, UserID, BookID, AssignedStaffID,
-                   BookTitle, MemberName, Status, DateCreated, DateAssigned, DateFulfilled
-            FROM dbo.FulfillmentTasks
-            WHERE Status IN ('Pending', 'InProgress')
-              AND AssignedStaffID = @StaffId
-            ORDER BY DateCreated ASC";
+        string query = FulfillmentTaskSelectSql + @"
+            WHERE task.Status IN ('Pending', 'InProgress')
+              AND task.AssignedStaffID = @StaffId
+            ORDER BY task.DateCreated ASC";
 
         return QueryFulfillmentTasksAsync(query, command =>
             command.Parameters.AddWithValue("@StaffId", staffId));
@@ -56,11 +63,8 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
 
     public async Task<FulfillmentTask?> GetFulfillmentTaskByIdAsync(int fulfillmentTaskId)
     {
-        const string query = @"
-            SELECT FulfillmentTaskID, ReservationID, UserID, BookID, AssignedStaffID,
-                   BookTitle, MemberName, Status, DateCreated, DateAssigned, DateFulfilled
-            FROM dbo.FulfillmentTasks
-            WHERE FulfillmentTaskID = @FulfillmentTaskId";
+        string query = FulfillmentTaskSelectSql + @"
+            WHERE task.FulfillmentTaskID = @FulfillmentTaskId";
 
         await using SqlConnection connection = new(GetActiveConnectionString());
         await connection.OpenAsync();
@@ -74,12 +78,8 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
     public async Task<int> CreateFulfillmentTaskAsync(FulfillmentTask task)
     {
         const string query = @"
-            INSERT INTO dbo.FulfillmentTasks
-                (ReservationID, UserID, BookID, AssignedStaffID, BookTitle, MemberName,
-                 Status, DateCreated, DateAssigned, DateFulfilled)
-            VALUES
-                (@ReservationId, @UserId, @BookId, @AssignedStaffId, @BookTitle, @MemberName,
-                 @Status, @DateCreated, @DateAssigned, @DateFulfilled);
+            INSERT INTO dbo.FulfillmentTasks (ReservationID, Status, DateCreated)
+            VALUES (@ReservationId, @Status, @DateCreated);
             SELECT CAST(SCOPE_IDENTITY() AS int);";
 
         await using SqlConnection connection = new(GetActiveConnectionString());
@@ -92,6 +92,7 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
     public Task<FulfillmentTask?> ClaimNextTaskAsync(int staffId)
     {
         const string query = @"
+            DECLARE @ClaimedTask TABLE (FulfillmentTaskID INT NOT NULL);
             ;WITH next_task AS
             (
                 SELECT TOP (1) *
@@ -103,9 +104,21 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
             SET AssignedStaffID = @StaffId,
                 Status = 'InProgress',
                 DateAssigned = GETUTCDATE()
-            OUTPUT INSERTED.FulfillmentTaskID, INSERTED.ReservationID, INSERTED.UserID, INSERTED.BookID,
-                   INSERTED.AssignedStaffID, INSERTED.BookTitle, INSERTED.MemberName,
-                   INSERTED.Status, INSERTED.DateCreated, INSERTED.DateAssigned, INSERTED.DateFulfilled";
+            OUTPUT INSERTED.FulfillmentTaskID INTO @ClaimedTask;
+
+            SELECT task.FulfillmentTaskID, task.ReservationID, reservation.UserID,
+                   reservation.BookID, task.AssignedStaffID, book.Title,
+                   CONCAT(member.FirstName, ' ', member.LastName) AS MemberName,
+                   task.Status, task.DateCreated, task.DateAssigned, task.DateFulfilled
+            FROM dbo.FulfillmentTasks AS task
+            INNER JOIN @ClaimedTask AS claimed
+                ON claimed.FulfillmentTaskID = task.FulfillmentTaskID
+            INNER JOIN dbo.Reservations AS reservation
+                ON reservation.ReservationID = task.ReservationID
+            INNER JOIN dbo.Books AS book
+                ON book.BookID = reservation.BookID
+            INNER JOIN dbo.Users AS member
+                ON member.UserID = reservation.UserID;";
 
         return ExecuteClaimAsync(query, command =>
             command.Parameters.AddWithValue("@StaffId", staffId));
@@ -114,17 +127,30 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
     public Task<FulfillmentTask?> ClaimTaskAsync(int fulfillmentTaskId, int staffId)
     {
         const string query = @"
+            DECLARE @ClaimedTask TABLE (FulfillmentTaskID INT NOT NULL);
             UPDATE task
             SET AssignedStaffID = @StaffId,
                 Status = 'InProgress',
                 DateAssigned = GETUTCDATE()
-            OUTPUT INSERTED.FulfillmentTaskID, INSERTED.ReservationID, INSERTED.UserID, INSERTED.BookID,
-                   INSERTED.AssignedStaffID, INSERTED.BookTitle, INSERTED.MemberName,
-                   INSERTED.Status, INSERTED.DateCreated, INSERTED.DateAssigned, INSERTED.DateFulfilled
+            OUTPUT INSERTED.FulfillmentTaskID INTO @ClaimedTask
             FROM dbo.FulfillmentTasks AS task WITH (UPDLOCK, ROWLOCK)
             WHERE task.FulfillmentTaskID = @FulfillmentTaskId
               AND task.Status = 'Pending'
-              AND task.AssignedStaffID IS NULL";
+              AND task.AssignedStaffID IS NULL;
+
+            SELECT task.FulfillmentTaskID, task.ReservationID, reservation.UserID,
+                   reservation.BookID, task.AssignedStaffID, book.Title,
+                   CONCAT(member.FirstName, ' ', member.LastName) AS MemberName,
+                   task.Status, task.DateCreated, task.DateAssigned, task.DateFulfilled
+            FROM dbo.FulfillmentTasks AS task
+            INNER JOIN @ClaimedTask AS claimed
+                ON claimed.FulfillmentTaskID = task.FulfillmentTaskID
+            INNER JOIN dbo.Reservations AS reservation
+                ON reservation.ReservationID = task.ReservationID
+            INNER JOIN dbo.Books AS book
+                ON book.BookID = reservation.BookID
+            INNER JOIN dbo.Users AS member
+                ON member.UserID = reservation.UserID;";
 
         return ExecuteClaimAsync(query, command =>
         {
@@ -142,8 +168,12 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
         try
         {
             const string reservationQuery = @"
-                SELECT task.ReservationID, task.UserID, task.BookTitle
+                SELECT task.ReservationID, reservation.UserID, book.Title
                 FROM dbo.FulfillmentTasks AS task WITH (UPDLOCK, ROWLOCK)
+                INNER JOIN dbo.Reservations AS reservation
+                    ON reservation.ReservationID = task.ReservationID
+                INNER JOIN dbo.Books AS book
+                    ON book.BookID = reservation.BookID
                 WHERE task.FulfillmentTaskID = @FulfillmentTaskId
                   AND task.AssignedStaffID = @StaffId
                   AND task.Status IN ('Pending', 'InProgress')";
@@ -262,12 +292,9 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
 
     public Task<List<FulfillmentTask>> GetCompletedTasksAsync()
     {
-        const string query = @"
-            SELECT FulfillmentTaskID, ReservationID, UserID, BookID, AssignedStaffID,
-                   BookTitle, MemberName, Status, DateCreated, DateAssigned, DateFulfilled
-            FROM dbo.FulfillmentTasks
-            WHERE Status = 'Completed'
-            ORDER BY DateFulfilled DESC";
+        string query = FulfillmentTaskSelectSql + @"
+            WHERE task.Status = 'Completed'
+            ORDER BY task.DateFulfilled DESC";
 
         return QueryFulfillmentTasksAsync(query, null);
     }
@@ -328,14 +355,7 @@ public class FulfillmentQueueRepository : IFulfillmentQueueRepository
     private static void AddFulfillmentTaskParameters(SqlCommand command, FulfillmentTask task)
     {
         command.Parameters.AddWithValue("@ReservationId", task.ReservationId);
-        command.Parameters.AddWithValue("@UserId", task.UserId);
-        command.Parameters.AddWithValue("@BookId", task.BookId);
-        command.Parameters.AddWithValue("@AssignedStaffId", task.AssignedStaffId ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@BookTitle", task.BookTitle);
-        command.Parameters.AddWithValue("@MemberName", task.MemberName);
         command.Parameters.AddWithValue("@Status", task.Status);
         command.Parameters.AddWithValue("@DateCreated", task.DateCreated);
-        command.Parameters.AddWithValue("@DateAssigned", task.DateAssigned ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@DateFulfilled", task.DateFulfilled ?? (object)DBNull.Value);
     }
 }

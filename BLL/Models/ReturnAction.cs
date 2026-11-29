@@ -17,19 +17,9 @@ namespace Pocket_Librarian.BLL.Models
         public int? FoundBookId { get; set; }
 
 
-        // For ActionType "AnotherBook": the name of the book found in this location.
-
-        public string? FoundBookTitle { get; set; }
-
-
         // For ActionType "AnotherBook": the shelf location for the found book.
 
         public string? FoundBookShelfLocation { get; set; }
-
-
-        // For ActionType "Other": the support ticket description.
-
-        public string? SupportTicketDescription { get; set; }
 
 
         // When this action was recorded.

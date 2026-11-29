@@ -139,46 +139,16 @@ namespace Pocket_Librarian.DAL.Repositories
 
                         int reservationId = Convert.ToInt32(await command.ExecuteScalarAsync());
 
-                        const string detailsQuery = @"
-                            SELECT b.Title, CONCAT(u.FirstName, ' ', u.LastName)
-                            FROM dbo.Reservations AS r
-                            INNER JOIN dbo.Books AS b ON b.BookID = r.BookID
-                            INNER JOIN dbo.Users AS u ON u.UserID = r.UserID
-                            WHERE r.ReservationID = @ReservationId";
-
-                        string bookTitle;
-                        string memberName;
-                        using (SqlCommand detailsCommand = new SqlCommand(
-                            detailsQuery, connection, transaction))
-                        {
-                            detailsCommand.Parameters.AddWithValue("@ReservationId", reservationId);
-                            using SqlDataReader reader = await detailsCommand.ExecuteReaderAsync();
-                            if (!await reader.ReadAsync())
-                            {
-                                throw new InvalidOperationException(
-                                    "The reservation was created, but its fulfillment details could not be found.");
-                            }
-
-                            bookTitle = reader.GetString(0);
-                            memberName = reader.GetString(1);
-                        }
-
                         const string fulfillmentTaskQuery = @"
                             INSERT INTO dbo.FulfillmentTasks
-                                (ReservationID, UserID, BookID, AssignedStaffID, BookTitle,
-                                 MemberName, Status, DateCreated, DateAssigned, DateFulfilled)
+                                (ReservationID, Status, DateCreated)
                             VALUES
-                                (@ReservationId, @UserId, @BookId, NULL, @BookTitle,
-                                 @MemberName, 'Pending', GETUTCDATE(), NULL, NULL);";
+                                (@ReservationId, 'Pending', GETUTCDATE());";
 
                         using (SqlCommand fulfillmentTaskCommand = new SqlCommand(
                             fulfillmentTaskQuery, connection, transaction))
                         {
                             fulfillmentTaskCommand.Parameters.AddWithValue("@ReservationId", reservationId);
-                            fulfillmentTaskCommand.Parameters.AddWithValue("@UserId", reservation.UserId);
-                            fulfillmentTaskCommand.Parameters.AddWithValue("@BookId", reservation.BookId);
-                            fulfillmentTaskCommand.Parameters.AddWithValue("@BookTitle", bookTitle);
-                            fulfillmentTaskCommand.Parameters.AddWithValue("@MemberName", memberName);
 
                             if (await fulfillmentTaskCommand.ExecuteNonQueryAsync() != 1)
                             {
@@ -417,14 +387,12 @@ namespace Pocket_Librarian.DAL.Repositories
                 using SqlTransaction transaction = connection.BeginTransaction();
 
                 const string findBookQuery = @"
-                    SELECT r.BookID, b.Title, r.ReservationStatus
+                    SELECT r.BookID, r.ReservationStatus
                     FROM dbo.Reservations AS r WITH (UPDLOCK, ROWLOCK)
-                    INNER JOIN dbo.Books AS b ON b.BookID = r.BookID
                     WHERE r.ReservationID = @ReservationID
                       AND r.DateReturned IS NULL";
 
                 int bookId;
-                string bookTitle;
                 using (SqlCommand findBookCommand = new SqlCommand(
                     findBookQuery, connection, transaction))
                 {
@@ -436,8 +404,7 @@ namespace Pocket_Librarian.DAL.Repositories
                     }
 
                     bookId = reader.GetInt32(0);
-                    bookTitle = reader.GetString(1);
-                    string reservationStatus = reader.GetString(2);
+                    string reservationStatus = reader.GetString(1);
                     if (!string.Equals(reservationStatus, "CheckedOut", StringComparison.OrdinalIgnoreCase))
                     {
                         throw new InvalidOperationException(
@@ -468,10 +435,10 @@ namespace Pocket_Librarian.DAL.Repositories
                 // a returned book from becoming available before it is restocked.
                 const string taskQuery = @"
                     INSERT INTO dbo.ReturnTasks
-                        (ReservationID, BookID, AssignedStaffID, ShelfLocation, BookTitle,
+                        (ReservationID, BookID, AssignedStaffID, ShelfLocation,
                          Status, DateCreated, DateClaimed, DateCompleted)
                     VALUES
-                        (@ReservationID, @BookID, NULL, 'Unassigned', @BookTitle,
+                        (@ReservationID, @BookID, NULL, 'Unassigned',
                          'Pending', GETUTCDATE(), NULL, NULL)";
 
                 using (SqlCommand taskCommand = new SqlCommand(
@@ -479,8 +446,6 @@ namespace Pocket_Librarian.DAL.Repositories
                 {
                     taskCommand.Parameters.AddWithValue("@ReservationID", reservationId);
                     taskCommand.Parameters.AddWithValue("@BookID", bookId);
-                    taskCommand.Parameters.AddWithValue("@BookTitle", bookTitle);
-
                     if (await taskCommand.ExecuteNonQueryAsync() != 1)
                     {
                         throw new InvalidOperationException(

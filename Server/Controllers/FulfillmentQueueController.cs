@@ -49,11 +49,7 @@ public class FulfillmentQueueController : ControllerBase
             async () => new
             {
                 fulfillmentTaskId = await _service.CreateFulfillmentTaskAsync(
-                    request.ReservationId,
-                    request.UserId,
-                    request.BookId,
-                    request.BookTitle,
-                    request.MemberName)
+                    request.ReservationId)
             },
             result => Created("api/fulfillmentqueue/task/" + result.fulfillmentTaskId, result));
     }
@@ -137,9 +133,4 @@ public class FulfillmentQueueController : ControllerBase
 public class CreateFulfillmentTaskRequest
 {
     public int ReservationId { get; set; }
-    public int UserId { get; set; }
-    public int BookId { get; set; }
-    public string BookTitle { get; set; } = string.Empty;
-    public string MemberName { get; set; } = string.Empty;
 }
- 

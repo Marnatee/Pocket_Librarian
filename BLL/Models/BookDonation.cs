@@ -37,6 +37,7 @@ public sealed class BookDonation
     public string? CoverImagePath { get; set; }
     public string SourceType { get; set; } = "Member donation";
     public string? DonationComments { get; set; }
+    // Presentation-only wording derived from VerificationStatus; not persisted.
     public string Status { get; set; } = string.Empty;
     public string VerificationStatus { get; set; } = "Pending";
     public int? ApprovedBookId { get; set; }
