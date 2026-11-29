@@ -81,8 +81,6 @@ public sealed class BookDonationService
         donation.PublicationYear = publicationYear;
 
         return await _repository.UpdateAsync(donation);
-
-        return await _repository.UpdateAsync(donation);
     }
 
     public Task<bool> VerifyAsync(int donationId, int staffId, string? notes)

@@ -40,14 +40,14 @@ public sealed class DonationRepository : IDonationRepository
             (
                 UserID, Title, Author, ISBN, Genre, PublicationYear, Description,
                 BookCondition, NumberOfCopies, CoverImagePath, SourceType,
-                DonationComments, Status, VerificationStatus
+                DonationComments, VerificationStatus
             )
             OUTPUT INSERTED.DonationID
             VALUES
             (
                 @UserID, @Title, @Author, @ISBN, @Genre, @PublicationYear, @Description,
                 @BookCondition, @NumberOfCopies, @CoverImagePath, @SourceType,
-                @DonationComments, 'Pending Verification', 'Pending'
+                @DonationComments, 'Pending'
             );
             """;
 
@@ -96,8 +96,7 @@ public sealed class DonationRepository : IDonationRepository
         var status = NormalizeStatus(newStatus);
         const string sql = """
             UPDATE dbo.BookDonations
-            SET Status = @DisplayStatus,
-                VerificationStatus = @VerificationStatus,
+            SET VerificationStatus = @VerificationStatus,
                 ReviewedByUserID = @StaffID,
                 ReviewedAt = SYSUTCDATETIME(),
                 ReviewNotes = @Notes
@@ -109,7 +108,6 @@ public sealed class DonationRepository : IDonationRepository
             DatabaseConnectionState.GetActiveConnectionString(_connectionString));
         await connection.OpenAsync();
         await using var command = new SqlCommand(sql, connection);
-        command.Parameters.Add("@DisplayStatus", SqlDbType.NVarChar, 50).Value = DisplayStatus(status);
         command.Parameters.Add("@VerificationStatus", SqlDbType.NVarChar, 50).Value = status;
         command.Parameters.Add("@StaffID", SqlDbType.Int).Value = staffId;
         command.Parameters.Add("@DonationID", SqlDbType.Int).Value = donationId;
@@ -142,8 +140,7 @@ public sealed class DonationRepository : IDonationRepository
 
             const string reviewSql = """
                 UPDATE dbo.BookDonations
-                SET Status = 'Approved',
-                    VerificationStatus = 'Approved',
+                SET VerificationStatus = 'Approved',
                     ReviewedByUserID = @StaffID,
                     ReviewedAt = SYSUTCDATETIME(),
                     ReviewNotes = @Notes,
@@ -218,8 +215,7 @@ public sealed class DonationRepository : IDonationRepository
     {
         const string sql = """
             UPDATE dbo.BookDonations
-            SET Status = @DisplayStatus,
-                VerificationStatus = @Status,
+            SET VerificationStatus = @Status,
                 ReviewedByUserID = @StaffID,
                 ReviewedAt = SYSUTCDATETIME(),
                 ReviewNotes = @Notes
@@ -230,7 +226,6 @@ public sealed class DonationRepository : IDonationRepository
             DatabaseConnectionState.GetActiveConnectionString(_connectionString));
         await connection.OpenAsync();
         await using var command = new SqlCommand(sql, connection);
-        command.Parameters.Add("@DisplayStatus", SqlDbType.NVarChar, 50).Value = DisplayStatus(status);
         command.Parameters.Add("@Status", SqlDbType.NVarChar, 50).Value = status;
         command.Parameters.Add("@StaffID", SqlDbType.Int).Value = staffId;
         command.Parameters.Add("@DonationID", SqlDbType.Int).Value = donationId;
@@ -464,9 +459,6 @@ public sealed class DonationRepository : IDonationRepository
 
     private static string NormalizeStatus(string status) =>
         status == "Pending Verification" ? "Pending" : status;
-
-    private static string DisplayStatus(string status) =>
-        status == "Pending" ? "Pending Verification" : status;
 
     private static string? NullableString(SqlDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);

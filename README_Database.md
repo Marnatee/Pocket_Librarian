@@ -9,14 +9,14 @@ This document records the database design shown in `Client/Documentation/Pocket_
 | Table | Columns shown in the diagram | Purpose |
 | --- | --- | --- |
 | `Users` | `UserID` (PK), `FirstName`, `LastName`, `Email`, `PasswordHash`, `Role` | Stores member and staff accounts. |
-| `Reservations` | `ReservationID` (PK), `UserID` (FK), `BookID` (FK), `DateReserved`, `DateReturned`, `ReservationStatus` | Stores reservation history and its explicit checkout/return lifecycle. |
+| `Reservations` | `ReservationID` (PK), `UserID` (FK), `BookID` (FK), `DateReserved`, `DateReturned`, `ReservationStatus` | Stores reservation history and its checkout/return lifecycle. `DateReserved` is the reservation date; there is no checkout timestamp. |
 | `Notifications` | `NotificationID` (PK), `UserID` (FK), `Title`, `MessageText`, `CreatedDate`, `IsRead` | Stores member notifications and read status. |
 | `Books` | `BookID` (PK), `ISBN`, `Title`, `Description`, `PublicationYear`, `ConditionSummary`, `SourceType`, `TotalCopies`, `CopiesAvailable` | Stores catalogue records and aggregate availability. |
 | `BookDonations` | Donation metadata, `VerificationStatus`, `ReviewNotes`, `ApprovedBookID`, `CoverImagePath` | Stores member submissions and the staff review history. |
-| `FulfillmentTasks` | Reservation/member/book reference, staff assignment, status, timestamps | Tracks staff preparation of a reserved book. |
-| `ReturnTasks` | Reservation/book reference, staff assignment, shelf, status, timestamps | Tracks staff processing of a physical return. |
-| `ReturnActions` | Return task, action type, staff, optional found-book/support details | Preserves how staff resolved a return task. |
-| `SupportTickets` | Return task/book reference, description, status, resolution details | Preserves return issues requiring follow-up. |
+| `FulfillmentTasks` | Reservation reference, staff assignment, status, timestamps | Tracks staff preparation of a reserved book. Member and book details are derived through the reservation joins. |
+| `ReturnTasks` | Reservation/book reference, staff assignment, shelf, status, timestamps | Tracks staff processing of a physical return; the book title is derived from `Books`. |
+| `ReturnActions` | Return task, action type, staff, optional found-book reference and shelf | Preserves how staff resolved a return task without duplicating book titles or ticket text. |
+| `SupportTickets` | Return-task reference, description, status, resolution details | Preserves return issues requiring follow-up; the associated book is reached through `ReturnTaskID`. |
 | `Authors` | `AuthorID` (PK), `FirstName`, `LastName` | Stores author records. |
 | `BookAuthors` | `BookID` (PK/FK), `AuthorID` (PK/FK) | Junction table for the many-to-many book/author relationship. |
 | `Genres` | `GenreID` (PK), `GenreName` | Stores genre records. |

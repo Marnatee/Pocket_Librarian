@@ -3,6 +3,7 @@
 // Allows users to reserve and return books
 
 import { useCallback, useEffect, useState } from "react";
+import CatalogueSearch from "./CatalogueSearch";
 import "./ReservationManager.css";
 
 const RESERVATION_API_BASE = "/api/reservation";
@@ -28,7 +29,7 @@ function ReservationManager({ userId, children }) {
     const [error, setError] = useState(null);
     const [success, setSuccess] = useState(null);
     const [showCheckoutForm, setShowCheckoutForm] = useState(false);
-    const [bookIdInput, setBookIdInput] = useState("");
+    const [selectedBook, setSelectedBook] = useState(null);
     const [clearingHistory, setClearingHistory] = useState(false);
 
     // Fetch user's active reservations
@@ -74,10 +75,9 @@ function ReservationManager({ userId, children }) {
     }, [userId]);
 
     // Create a new reservation request for staff fulfillment.
-    const handleCheckoutBook = async (e) => {
-        e.preventDefault();
-        if (!bookIdInput || bookIdInput <= 0) {
-            setError("Please enter a valid Book ID");
+    const handleCheckoutBook = async () => {
+        if (!selectedBook?.bookId) {
+            setError("Please select an available book from the catalogue.");
             return;
         }
 
@@ -94,7 +94,7 @@ function ReservationManager({ userId, children }) {
                         "Content-Type": "application/json",
                     },
                     body: JSON.stringify({
-                        bookId: parseInt(bookIdInput),
+                        bookId: selectedBook.bookId,
                     }),
                 }
             );
@@ -110,7 +110,7 @@ function ReservationManager({ userId, children }) {
             setSuccess(
                 `Reservation submitted successfully. Staff will prepare the book for pickup. Reservation ID: ${data.reservationId}`
             );
-            setBookIdInput("");
+            setSelectedBook(null);
             setShowCheckoutForm(false);
 
             // Refresh active reservations
@@ -400,43 +400,57 @@ function ReservationManager({ userId, children }) {
                         Reserve Book
                     </button>
                 ) : (
-                    <form
-                        onSubmit={handleCheckoutBook}
-                        className="checkout-form"
-                    >
-                        <div className="form-group">
-                            <label htmlFor="book-id-input">Book ID:</label>
-                            <input
-                                id="book-id-input"
-                                type="number"
-                                value={bookIdInput}
-                                onChange={(e) => setBookIdInput(e.target.value)}
-                                placeholder="Enter Book ID"
-                                min="1"
-                                disabled={loading}
-                            />
-                        </div>
-                        <div className="form-actions">
-                            <button
-                                type="submit"
-                                className="btn btn-primary"
-                                disabled={loading}
-                            >
-                                {loading ? "Processing..." : "Reserve"}
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-secondary"
-                                onClick={() => {
-                                    setShowCheckoutForm(false);
-                                    setBookIdInput("");
-                                }}
-                                disabled={loading}
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
+                    <div className="checkout-form">
+                        <CatalogueSearch
+                            onBookSelected={setSelectedBook}
+                            reservationMode
+                        />
+
+                        {selectedBook && (
+                            <div className="selected-reservation-book" aria-live="polite">
+                                <div>
+                                    <p className="selected-reservation-label">Selected book</p>
+                                    <h3>{selectedBook.title}</h3>
+                                    <p>
+                                        {selectedBook.authors?.join(", ") || "Author unavailable"}
+                                    </p>
+                                    <p>
+                                        {selectedBook.copiesAvailable} of {selectedBook.totalCopies} copies available
+                                    </p>
+                                </div>
+                                <div className="form-actions">
+                                    <button
+                                        type="button"
+                                        className="btn btn-primary"
+                                        onClick={handleCheckoutBook}
+                                        disabled={loading}
+                                    >
+                                        {loading ? "Processing..." : "Reserve selected book"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary"
+                                        onClick={() => setSelectedBook(null)}
+                                        disabled={loading}
+                                    >
+                                        Choose a different book
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => {
+                                setShowCheckoutForm(false);
+                                setSelectedBook(null);
+                            }}
+                            disabled={loading}
+                        >
+                            Cancel
+                        </button>
+                    </div>
                 )}
             </div>
 
@@ -452,7 +466,7 @@ function ReservationManager({ userId, children }) {
                 ) : (
                     <div className="reservations-list">
                         {checkedOutReservations.map((reservation) => {
-                            const daysCheckedOut = elapsedWholeDays(reservation.dateReserved);
+                            const daysSinceReservation = elapsedWholeDays(reservation.dateReserved);
                             return (
                                 <div
                                     key={reservation.reservationId}
@@ -495,7 +509,7 @@ function ReservationManager({ userId, children }) {
                                         </div>
                                         <div className="info-row">
                                             <span className="label">
-                                                Date Checked Out:
+                                                Date Reserved:
                                             </span>
                                             <span className="value">
                                                 {new Date(
@@ -505,10 +519,10 @@ function ReservationManager({ userId, children }) {
                                         </div>
                                         <div className="info-row">
                                             <span className="label">
-                                                Days Checked Out:
+                                                Days Since Reservation:
                                             </span>
                                             <span className="value">
-                                                {daysCheckedOut}
+                                                {daysSinceReservation}
                                             </span>
                                         </div>
                                     </div>
@@ -627,7 +641,7 @@ function ReservationManager({ userId, children }) {
                                         </div>
                                         <div className="info-row">
                                             <span className="label">
-                                                Checked Out:
+                                                Date Reserved:
                                             </span>
                                             <span className="value">
                                                 {new Date(
@@ -654,7 +668,7 @@ function ReservationManager({ userId, children }) {
                                                     </span>
                                                 </div>
                                                 <div className="info-row">
-                                                    <span className="label">Duration:</span>
+                                                    <span className="label">Reservation Duration:</span>
                                                     <span className="value">{duration} days</span>
                                                 </div>
                                             </>

@@ -46,21 +46,14 @@ public class ReturnsQueueService
     public async Task<int> CreateReturnTaskAsync(
         int? reservationId,
         int bookId,
-        string bookTitle,
         string shelfLocation = "Unassigned")
     {
         ValidatePositiveId(bookId, nameof(bookId));
-
-        if (string.IsNullOrWhiteSpace(bookTitle))
-        {
-            throw new ArgumentException("Book title is required.", nameof(bookTitle));
-        }
 
         return await _repository.CreateReturnTaskAsync(new ReturnTask
         {
             ReservationId = reservationId,
             BookId = bookId,
-            BookTitle = bookTitle.Trim(),
             ShelfLocation = string.IsNullOrWhiteSpace(shelfLocation) ? "Unassigned" : shelfLocation.Trim(),
             Status = "Pending",
             DateCreated = DateTime.UtcNow
@@ -82,16 +75,10 @@ public class ReturnsQueueService
         int returnTaskId,
         int staffId,
         int foundBookId,
-        string foundBookTitle,
         string foundBookShelfLocation)
     {
         ValidateCommand(returnTaskId, staffId);
         ValidatePositiveId(foundBookId, nameof(foundBookId));
-
-        if (string.IsNullOrWhiteSpace(foundBookTitle))
-        {
-            throw new ArgumentException("The found book title is required.", nameof(foundBookTitle));
-        }
 
         if (string.IsNullOrWhiteSpace(foundBookShelfLocation))
         {
@@ -102,7 +89,6 @@ public class ReturnsQueueService
         {
             ActionType = "AnotherBook",
             FoundBookId = foundBookId,
-            FoundBookTitle = foundBookTitle.Trim(),
             FoundBookShelfLocation = foundBookShelfLocation.Trim(),
             StaffId = staffId,
             DateActioned = DateTime.UtcNow
@@ -140,7 +126,6 @@ public class ReturnsQueueService
         return _repository.ProcessReturnActionAsync(returnTaskId, staffId, new ReturnAction
         {
             ActionType = "Other",
-            SupportTicketDescription = ticket.Description,
             StaffId = staffId,
             DateActioned = DateTime.UtcNow
         }, ticket);

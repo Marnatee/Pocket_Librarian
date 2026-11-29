@@ -16,7 +16,7 @@ namespace Pocket_Librarian.BLL.Models
         public int ReturnTaskId { get; set; }
 
 
-        // The book associated with this support issue (FK to Books table).
+        // Derived through ReturnTaskID when a caller needs the associated book.
 
         public int BookId { get; set; }
 

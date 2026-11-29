@@ -32,7 +32,7 @@ namespace Pocket_Librarian.BLL.Models
         public string ShelfLocation { get; set; } = "Unassigned";
 
 
-        // The title of the book being returned (denormalized for display).
+        // The title of the book being returned, projected from Books for display.
 
         public string BookTitle { get; set; } = string.Empty;
 

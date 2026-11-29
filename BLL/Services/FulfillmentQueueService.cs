@@ -43,34 +43,13 @@ public class FulfillmentQueueService
     // Create a new fulfillment task when a reservation is made.
     // Called by ReservationService during reservation creation.
 
-    public async Task<int> CreateFulfillmentTaskAsync(
-        int reservationId,
-        int userId,
-        int bookId,
-        string bookTitle,
-        string memberName)
+    public async Task<int> CreateFulfillmentTaskAsync(int reservationId)
     {
         ValidatePositiveId(reservationId, nameof(reservationId));
-        ValidatePositiveId(userId, nameof(userId));
-        ValidatePositiveId(bookId, nameof(bookId));
-
-        if (string.IsNullOrWhiteSpace(bookTitle))
-        {
-            throw new ArgumentException("Book title is required.", nameof(bookTitle));
-        }
-
-        if (string.IsNullOrWhiteSpace(memberName))
-        {
-            throw new ArgumentException("Member name is required.", nameof(memberName));
-        }
 
         return await _repository.CreateFulfillmentTaskAsync(new FulfillmentTask
         {
             ReservationId = reservationId,
-            UserId = userId,
-            BookId = bookId,
-            BookTitle = bookTitle.Trim(),
-            MemberName = memberName.Trim(),
             Status = "Pending",
             DateCreated = DateTime.UtcNow
         });

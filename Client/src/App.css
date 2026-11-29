@@ -48,6 +48,19 @@
     text-align: center;
 }
 
+.feature-card-content {
+    display: flex;
+    width: 100%;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.staff-feature-card {
+    justify-content: space-between;
+}
+
 .feature-placeholder-clickable:hover,
 .feature-placeholder-clickable:focus-visible {
     border-color: #2563eb;
@@ -65,17 +78,37 @@
     color: #5c6d77;
 }
 
+.feature-task-count {
+    display: flex;
+    width: 100%;
+    min-height: 38px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    margin-top: 18px;
+    padding: 8px 12px;
+    border-top: 1px solid rgba(37, 99, 235, 0.2);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.5);
+    color: #244b62;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
 /* Persistent application banner. */
 .app-banner {
     display: grid;
-    grid-template-columns: minmax(170px, 1fr) auto auto minmax(330px, 1.2fr);
+    grid-template-columns: minmax(170px, 1fr) minmax(150px, 0.7fr) minmax(300px, 1.1fr) minmax(300px, 1.1fr);
     gap: 22px;
     align-items: start;
     padding: 22px clamp(18px, 4vw, 48px);
-    border-bottom: 1px solid #c8d5dd;
-    background: #17384d;
+    border-bottom: 1px solid rgba(177, 215, 231, 0.28);
+    background:
+        radial-gradient(circle at 12% -30%, rgba(83, 157, 189, 0.3), transparent 34%),
+        linear-gradient(135deg, #102f42 0%, #173f56 56%, #1d516a 100%);
     color: #f4f8fa;
-    box-shadow: 0 8px 24px rgba(22, 54, 74, 0.18);
+    box-shadow: 0 10px 28px rgba(22, 54, 74, 0.2);
 }
 
 .app-banner-brand {
@@ -92,15 +125,27 @@
 
 .brand-kicker {
     color: #f6d48d;
-    font-size: clamp(1.35rem, 2vw, 1.75rem);
+    font-size: clamp(1.45rem, 2vw, 1.9rem);
     font-weight: 800;
     letter-spacing: -0.03em;
+    line-height: 1.05;
 }
 
 .brand-subtitle {
-    margin-top: 4px;
-    color: #b7c9d4;
-    font-size: 0.78rem;
+    margin-top: 7px;
+    color: #c6dbe5;
+    font-size: 0.8rem;
+    line-height: 1.35;
+}
+
+.brand-book-mark {
+    display: block;
+    width: 136px;
+    height: auto;
+    margin: 16px auto 0;
+    transform: translateX(-32px);
+    filter: drop-shadow(0 6px 6px rgba(4, 22, 33, 0.2));
+    opacity: 0.96;
 }
 
 .page-navigation,
@@ -113,7 +158,14 @@
 }
 
 .page-navigation {
+    min-width: 0;
     min-height: 40px;
+    padding: 7px;
+    border: 1px solid rgba(143, 190, 210, 0.35);
+    border-radius: 13px;
+    background: rgba(8, 30, 44, 0.28);
+    flex-direction: column;
+    align-items: stretch;
 }
 
 .page-navigation button,
@@ -124,39 +176,58 @@
     border-radius: 7px;
     cursor: pointer;
     font: inherit;
-    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 .page-navigation button {
-    padding: 9px 11px;
+    padding: 9px 13px;
     border-color: #45677a;
-    background: transparent;
+    border-radius: 9px;
+    background: rgba(20, 58, 78, 0.3);
     color: #e1edf2;
-    font-size: 0.86rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    text-align: center;
     white-space: nowrap;
+    width: 100%;
 }
 
 .page-navigation button:hover,
 .page-navigation button.active {
-    border-color: #f6d48d;
-    background: #315b71;
+    border-color: rgba(246, 212, 141, 0.8);
+    background: #315f76;
     color: #ffffff;
+    box-shadow: 0 4px 12px rgba(4, 22, 33, 0.18);
+}
+
+.page-navigation button:active,
+.login-button:active,
+.dashboard-refresh-button:active,
+.dashboard-pipeline-button:active {
+    transform: translateY(1px);
 }
 
 .login-panel {
-    min-width: 260px;
-    padding: 10px;
-    border: 1px solid #45677a;
-    border-radius: 9px;
-    background: rgba(9, 28, 41, 0.45);
+    min-width: 0;
+    width: 100%;
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+    padding: 13px 14px;
+    border: 1px solid rgba(143, 190, 210, 0.45);
+    border-radius: 14px;
+    background: rgba(8, 30, 44, 0.38);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .login-panel-title {
-    margin: 0 0 7px;
+    margin: 0 0 9px;
     color: #f6d48d;
     font-size: 0.68rem;
     font-weight: 800;
     letter-spacing: 0.1em;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
     text-transform: uppercase;
 }
 
@@ -181,12 +252,19 @@
     min-width: 0;
     box-sizing: border-box;
     width: 100%;
-    padding: 6px 7px;
+    padding: 7px 8px;
     border: 1px solid #7893a2;
-    border-radius: 5px;
+    border-radius: 7px;
     background: #f4f8fa;
     color: #17384d;
     font-size: 0.75rem;
+}
+
+.login-fields input:focus,
+.manual-database-form input:focus {
+    border-color: #f6d48d;
+    outline: 3px solid rgba(246, 212, 141, 0.25);
+    outline-offset: 1px;
 }
 
 .login-actions {
@@ -194,9 +272,14 @@
     margin-top: 8px;
 }
 
+.login-actions.signed-in-actions {
+    justify-content: center;
+}
+
 .login-button {
-    padding: 9px 12px;
-    border-color: #7893a2;
+    padding: 9px 13px;
+    border-color: #9eb6c1;
+    border-radius: 8px;
     background: #f1f6f8;
     color: #17384d;
     font-size: 0.82rem;
@@ -206,10 +289,11 @@
 
 .login-button:hover {
     background: #f6d48d;
+    border-color: #f6d48d;
 }
 
 .login-message {
-    margin: 8px 0 0;
+    margin: auto 0 0;
     color: #d7e6ec;
     font-size: 0.72rem;
 }
@@ -217,6 +301,8 @@
 /* Small dashboard showing the current health of each application layer. */
 .connection-dashboard {
     min-width: 0;
+    width: 100%;
+    align-self: stretch;
     padding: 12px;
     border: 1px solid #45677a;
     border-radius: 10px;
@@ -363,6 +449,13 @@
 
 .status-details-button:hover {
     color: #f6d48d;
+}
+
+.status-details-button:focus-visible,
+.status-inline-action:focus-visible {
+    border-radius: 4px;
+    outline: 2px solid #f6d48d;
+    outline-offset: 2px;
 }
 
 .status-inline-action {
@@ -1235,6 +1328,18 @@ button:focus-visible {
     .app-banner {
         grid-template-columns: 1fr;
         gap: 14px;
+        padding: 16px;
+    }
+
+    .app-banner-brand,
+    .page-navigation,
+    .login-panel,
+    .connection-dashboard {
+        width: 100%;
+    }
+
+    .brand-book-mark {
+        transform: none;
     }
 
     .page-navigation,
@@ -1253,6 +1358,10 @@ button:focus-visible {
 
     .connection-dashboard-heading-row {
         align-items: flex-start;
+    }
+
+    .page-navigation {
+        justify-content: flex-start;
     }
 
     .login-fields {
