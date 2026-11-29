@@ -128,8 +128,13 @@ function CatalogueAdministrationManager() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(body),
                 }),
-            }),
-            "Donation " + action + "d.",
+            }),{
+                    verify: "Donation verified.",
+                    approve: "Donation approved.",
+                    reject: "Donation rejected.",
+                    archive: "Donation archived.",
+                    delete: "Donation deleted.",
+                }[action],
             loadDonations
         );
     }
